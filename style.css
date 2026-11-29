@@ -174,7 +174,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .stk{font-size:13px;color:var(--mut)}
 .pill-n{font-size:12px;background:var(--red);color:#fff;border-radius:20px;padding:0 7px}
 
-.bcw{display:flex;align-items:center;gap:6px;margin-top:3px;direction:ltr}
+.bcw{display:flex;align-items:center;gap:6px;margin-top:3px;direction:rtl}
+.bcw .bc,.bcw em{direction:ltr}
 .bcw .bc{width:110px;border-radius:3px;border:1px solid #e3e8f2}
 .bcw em{font-style:normal;font-size:11px;color:var(--mut);letter-spacing:.5px}
 .bcbig{text-align:center;margin:6px 0 10px;direction:ltr}
