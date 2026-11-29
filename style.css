@@ -173,3 +173,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}
 .stk{font-size:13px;color:var(--mut)}
 .pill-n{font-size:12px;background:var(--red);color:#fff;border-radius:20px;padding:0 7px}
+
+.bcw{display:flex;align-items:center;gap:6px;margin-top:3px;direction:ltr}
+.bcw .bc{width:110px;border-radius:3px;border:1px solid #e3e8f2}
+.bcw em{font-style:normal;font-size:11px;color:var(--mut);letter-spacing:.5px}
+.bcbig{text-align:center;margin:6px 0 10px;direction:ltr}
+.bcbig .bc{width:70%;max-width:280px;border:1px solid #e3e8f2;border-radius:6px}
+.bcbig div{font-size:13px;letter-spacing:2px;color:var(--mut);margin-top:2px}
+.cbp{display:flex;gap:6px;justify-content:flex-end}
+.cbp span{display:flex;flex-direction:column;align-items:center;background:var(--pt);color:var(--p);border-radius:8px;padding:2px 7px;font-size:10.5px;line-height:1.3}
+.cbp span b{font-size:14px;font-weight:600}
+.it .end .stk{font-size:11px;margin-top:2px}
