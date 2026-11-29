@@ -35,6 +35,13 @@ const P=id=>S.D.parties.find(x=>x.id===id);
 const canEdit=w=>S.D.me.is_admin||S.D.access.some(a=>a.user_id===S.D.me.id&&a.wh_id===w&&a.role==='edit');
 const anyEdit=()=>S.D.me.is_admin||S.D.access.some(a=>a.user_id===S.D.me.id&&a.role==='edit');
 const myWh=()=>S.D.warehouses.filter(w=>canEdit(w.id));
+
+/* ---- barcode (Code128-B) + auto code ---- */
+const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+function barcodeSvg(code,hgt){code=String(code||'');if(!code)return'';const vals=[104];let sum=104;for(let i=0;i<code.length;i++){const v=code.charCodeAt(i)-32;if(v<0||v>94)return'';vals.push(v);sum+=v*(i+1)}vals.push(sum%103,106);let x=10,bars='';for(const v of vals){const p=C128[v];for(let j=0;j<p.length;j++){const w=+p[j];if(j%2===0)bars+=`<rect x="${x}" y="0" width="${w}" height="50"/>`;x+=w}}const W=x+10;return`<svg class="bc" viewBox="0 0 ${W} 50" preserveAspectRatio="none" style="height:${hgt||26}px" aria-label="باركود ${h(code)}"><rect width="${W}" height="50" fill="#fff"/><g fill="#000">${bars}</g></svg>`}
+function genCode(){let m=100000;for(const i of S.D.items){if(/^\d{6,}$/.test(String(i.code||'')))m=Math.max(m,+i.code)}return String(m+1)}
+
+function cbp(q,it){q=+q||0;const us=units(it);const out=[];let rest=q;for(const u of [...us].reverse()){if(u.f===1){out.push([num(Math.max(rest,0)),u.n]);continue}const n=Math.floor(rest/u.f+1e-9);out.push([num(n),u.n]);rest-=n*u.f}return`<div class="cbp">${out.map(o=>`<span><b>${o[0]}</b>${h(o[1])}</span>`).join('')}</div>`+(us.length>1?`<div class="stk">الإجمالي ${num(q)} ${h(it.unit)}</div>`:'')}
 function units(it){const u=[{k:'p',n:it.unit||'قطعة',f:1}];if(+it.box_qty>0){u.push({k:'b',n:'علبة',f:+it.box_qty});if(+it.carton_boxes>0)u.push({k:'c',n:'كرتونة',f:+it.box_qty*+it.carton_boxes})}return u}
 function fq(q,it){q=+q||0;const us=units(it);if(us.length===1)return num(q)+' '+us[0].n;if(q<=0)return'0 '+us[0].n;const parts=[];let rest=q;for(const u of [...us].reverse()){if(u.f===1){if(rest>1e-9)parts.push(num(rest)+' '+u.n);continue}const n=Math.floor(rest/u.f+1e-9);if(n>0){parts.push(num(n)+' '+u.n);rest-=n*u.f}}return parts.join(' + ')||('0 '+us[0].n)}
 const stockOf=(w,it)=>S.D.lots.filter(l=>l.wh_id===w&&l.item_id===it).reduce((a,l)=>a+ +l.qty,0);
@@ -200,7 +207,7 @@ function itemsList(){
     const fl=itemFlags(w,i);if(f.t==='low'&&!fl.low)return false;if(f.t==='exp'&&!(fl.worst&&fl.worst.c!=='ok'))return false;return true});
   if(!arr.length)return`<div class="empty"><i class="ri-archive-2-line"></i>${S.D.items.length?'لا توجد نتائج':'لا توجد أصناف بعد'}</div>`;
   return`<div class="card list" style="padding:4px 14px">${arr.map(i=>{const fl=itemFlags(w,i);
-    return`<button class="it" data-a="item" data-id="${i.id}"><div class="tile"><i class="${TICON[i.type]}"></i></div><div class="mid"><b>${h(i.name)}</b><span>${TYPES[i.type]}${i.code?' · '+h(i.code):''}${fl.worst?` · <span class="tag ${fl.worst.c}">${fl.worst.t}</span>`:''}${fl.low?' <span class="tag low">تحت الحد</span>':''}</span></div><div class="end">${fq(fl.st,i)}${units(i).length>1?`<br><span class="stk">${num(fl.st)} ${h(i.unit)}</span>`:''}</div></button>`}).join('')}</div>`;
+    return`<button class="it" data-a="item" data-id="${i.id}"><div class="tile"><i class="${TICON[i.type]}"></i></div><div class="mid"><b>${h(i.name)}</b><span>${TYPES[i.type]}${i.code?' · '+h(i.code):''}${fl.worst?` · <span class="tag ${fl.worst.c}">${fl.worst.t}</span>`:''}${fl.low?' <span class="tag low">تحت الحد</span>':''}</span>${i.code?`<div class="bcw">${barcodeSvg(i.code,24)}<em>${h(i.code)}</em></div>`:''}</div><div class="end">${cbp(fl.st,i)}</div></button>`}).join('')}</div>`;
 }
 MOUNT.items=pg=>{$('#iq').oninput=e=>{S.f.items.q=e.target.value;$('#ilist').innerHTML=itemsList()}};
 
@@ -212,14 +219,14 @@ function itemSheet(id){
   const hist=S.D.docs.filter(d=>d.status==='ok'&&d.wh_id===w&&d.lines.some(l=>l.item_id===id)).slice(0,12).map(d=>{const q=d.lines.filter(l=>l.item_id===id).reduce((a,l)=>a+ +l.qty,0);return`<div class="kv"><span>${docLabel(d)} · ${fdate(d.date)}</span><b>${d.dir==='in'?'+':'−'} ${fq(q,it)}</b></div>`}).join('')||'<div class="stk">لا توجد حركات</div>';
   const un=units(it).map(u=>u.k==='p'?'':`1 ${u.n} = ${num(u.f)} ${it.unit}`).filter(Boolean).join(' · ')||'وحدة واحدة فقط';
   const foot=anyEdit()?`<button class="btn soft" data-a="item_edit" data-id="${id}"><i class="ri-edit-line"></i>تعديل</button>${S.D.me.is_admin?`<button class="btn dng" data-a="item_del" data-id="${id}"><i class="ri-delete-bin-line"></i>حذف</button>`:''}`:'';
-  sheet(h(it.name),`<div class="sum"><span class="tag">${TYPES[it.type]}</span>${it.code?`<span class="tag gray">كود ${h(it.code)}</span>`:''}${+it.weight_g?`<span class="tag gray">${num(it.weight_g)} جم</span>`:''}</div>
+  sheet(h(it.name),`<div class="sum"><span class="tag">${TYPES[it.type]}</span>${it.code?`<span class="tag gray">كود ${h(it.code)}</span>`:''}${+it.weight_g?`<span class="tag gray">${num(it.weight_g)} جم</span>`:''}</div>${it.code?`<div class="bcbig">${barcodeSvg(it.code,70)}<div>${h(it.code)}</div></div>`:''}
   <div class="kv"><span>الرصيد في ${h(W(w).name)}</span><b>${fq(stockOf(w,id),it)}</b></div>${oth}<div class="kv"><span>الوحدات</span><span>${un}</span></div>${+it.min_qty>0?`<div class="kv"><span>الحد الأدنى</span><span>${fq(it.min_qty,it)}</span></div>`:''}
   <div class="sec">الدفعات والصلاحية</div>${lots}<div class="sec">آخر الحركات</div>${hist}`,foot);
 }
 function itemForm(id){
   const it=id?I(id):{type:'raw',unit:'قطعة'};
   sheet(id?'تعديل الصنف':'صنف جديد',`<div class="frow"><label class="f">اسم الصنف<input class="inp" id="if_name" value="${h(it.name||'')}"></label></div>
-  <div class="frow c2"><label class="f">النوع<select class="inp" id="if_type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${it.type===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f">الكود (اختياري)<input class="inp" id="if_code" value="${h(it.code||'')}"></label></div>
+  <div class="frow c2"><label class="f">النوع<select class="inp" id="if_type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${it.type===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f">الكود (يتولد تلقائيًا)<input class="inp" id="if_code" value="${h(it.code||(id?'':genCode()))}"></label></div>
   <div class="card" style="background:#f8fafe"><h3><i class="ri-stack-line"></i>الوحدات والتحويل</h3>
   <div class="frow c2"><label class="f">الوحدة الأساسية<input class="inp" id="if_unit" value="${h(it.unit||'قطعة')}" placeholder="قطعة / كجم"></label><label class="f">القطع في العلبة<input class="inp" id="if_box" type="number" inputmode="decimal" value="${h(it.box_qty||'')}" placeholder="مثال 12"></label></div>
   <label class="f">العلب في الكرتونة<input class="inp" id="if_car" type="number" inputmode="decimal" value="${h(it.carton_boxes||'')}" placeholder="مثال 10"></label>
@@ -230,7 +237,7 @@ function itemForm(id){
 }
 async function itemSave(btn,id){
   const v=k=>$('#if_'+k).value;
-  const p={id:id||null,name:v('name'),type:v('type'),code:v('code'),unit:v('unit'),box_qty:v('box'),carton_boxes:v('car'),weight_g:v('wg'),min_qty:v('min'),shelf_days:v('sh'),note:v('note')};
+  const p={id:id||null,name:v('name'),type:v('type'),code:v('code').trim()||genCode(),unit:v('unit'),box_qty:v('box'),carton_boxes:v('car'),weight_g:v('wg'),min_qty:v('min'),shelf_days:v('sh'),note:v('note')};
   const r=await run(btn,async()=>{await op('item_save',p);await reload();return 1},'تم حفظ الصنف');
   if(r){closeSheet();rerender()}
 }
