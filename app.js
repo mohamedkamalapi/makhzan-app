@@ -42,6 +42,7 @@ function barcodeSvg(code,hgt){code=String(code||'');if(!code)return'';const vals
 function genCode(){let m=100000;for(const i of S.D.items){if(/^\d{6,}$/.test(String(i.code||'')))m=Math.max(m,+i.code)}return String(m+1)}
 
 function cbp(q,it){q=+q||0;const us=units(it);const out=[];let rest=q;for(const u of [...us].reverse()){if(u.f===1){out.push([num(Math.max(rest,0)),u.n]);continue}const n=Math.floor(rest/u.f+1e-9);out.push([num(n),u.n]);rest-=n*u.f}return`<div class="cbp">${out.map(o=>`<span><b>${o[0]}</b>${h(o[1])}</span>`).join('')}</div>`+(us.length>1?`<div class="stk">الإجمالي ${num(q)} ${h(it.unit)}</div>`:'')}
+function unitChips(it){const us=units(it);const o=[`<span class="uc">قطعة${it.unit&&it.unit!=='قطعة'?' ('+h(it.unit)+')':''}</span>`];if(us.length>1)o.push(`<span class="uc">علبة = ${num(us[1].f)} قطعة</span>`);if(us.length>2)o.push(`<span class="uc">كرتونة = ${num(us[2].f/us[1].f)} علبة (${num(us[2].f)} قطعة)</span>`);else if(us.length===1)o.push(`<span class="uc off">بدون علبة / كرتونة</span>`);return o.join('')}
 function units(it){const u=[{k:'p',n:it.unit||'قطعة',f:1}];if(+it.box_qty>0){u.push({k:'b',n:'علبة',f:+it.box_qty});if(+it.carton_boxes>0)u.push({k:'c',n:'كرتونة',f:+it.box_qty*+it.carton_boxes})}return u}
 function fq(q,it){q=+q||0;const us=units(it);if(us.length===1)return num(q)+' '+us[0].n;if(q<=0)return'0 '+us[0].n;const parts=[];let rest=q;for(const u of [...us].reverse()){if(u.f===1){if(rest>1e-9)parts.push(num(rest)+' '+u.n);continue}const n=Math.floor(rest/u.f+1e-9);if(n>0){parts.push(num(n)+' '+u.n);rest-=n*u.f}}return parts.join(' + ')||('0 '+us[0].n)}
 const stockOf=(w,it)=>S.D.lots.filter(l=>l.wh_id===w&&l.item_id===it).reduce((a,l)=>a+ +l.qty,0);
@@ -207,7 +208,7 @@ function itemsList(){
     const fl=itemFlags(w,i);if(f.t==='low'&&!fl.low)return false;if(f.t==='exp'&&!(fl.worst&&fl.worst.c!=='ok'))return false;return true});
   if(!arr.length)return`<div class="empty"><i class="ri-archive-2-line"></i>${S.D.items.length?'لا توجد نتائج':'لا توجد أصناف بعد'}</div>`;
   return`<div class="card list" style="padding:4px 14px">${arr.map(i=>{const fl=itemFlags(w,i);
-    return`<button class="it" data-a="item" data-id="${i.id}"><div class="tile"><i class="${TICON[i.type]}"></i></div><div class="mid"><b>${h(i.name)}</b><span>${TYPES[i.type]}${i.code?' · '+h(i.code):''}${fl.worst?` · <span class="tag ${fl.worst.c}">${fl.worst.t}</span>`:''}${fl.low?' <span class="tag low">تحت الحد</span>':''}</span>${i.code?`<div class="bcw">${barcodeSvg(i.code,24)}<em>${h(i.code)}</em></div>`:''}</div><div class="end">${cbp(fl.st,i)}</div></button>`}).join('')}</div>`;
+    return`<button class="it" data-a="item" data-id="${i.id}"><div class="tile"><i class="${TICON[i.type]}"></i></div><div class="mid"><b>${h(i.name)}</b><span>${TYPES[i.type]}${i.code?' · '+h(i.code):''}${fl.worst?` · <span class="tag ${fl.worst.c}">${fl.worst.t}</span>`:''}${fl.low?' <span class="tag low">تحت الحد</span>':''}</span>${i.code?`<div class="bcw">${barcodeSvg(i.code,26)}</div>`:''}<div class="ulin">${unitChips(i)}</div></div><div class="end">${cbp(fl.st,i)}</div></button>`}).join('')}</div>`;
 }
 MOUNT.items=pg=>{$('#iq').oninput=e=>{S.f.items.q=e.target.value;$('#ilist').innerHTML=itemsList()}};
 
@@ -219,8 +220,8 @@ function itemSheet(id){
   const hist=S.D.docs.filter(d=>d.status==='ok'&&d.wh_id===w&&d.lines.some(l=>l.item_id===id)).slice(0,12).map(d=>{const q=d.lines.filter(l=>l.item_id===id).reduce((a,l)=>a+ +l.qty,0);return`<div class="kv"><span>${docLabel(d)} · ${fdate(d.date)}</span><b>${d.dir==='in'?'+':'−'} ${fq(q,it)}</b></div>`}).join('')||'<div class="stk">لا توجد حركات</div>';
   const un=units(it).map(u=>u.k==='p'?'':`1 ${u.n} = ${num(u.f)} ${it.unit}`).filter(Boolean).join(' · ')||'وحدة واحدة فقط';
   const foot=anyEdit()?`<button class="btn soft" data-a="item_edit" data-id="${id}"><i class="ri-edit-line"></i>تعديل</button>${S.D.me.is_admin?`<button class="btn dng" data-a="item_del" data-id="${id}"><i class="ri-delete-bin-line"></i>حذف</button>`:''}`:'';
-  sheet(h(it.name),`<div class="sum"><span class="tag">${TYPES[it.type]}</span>${it.code?`<span class="tag gray">كود ${h(it.code)}</span>`:''}${+it.weight_g?`<span class="tag gray">${num(it.weight_g)} جم</span>`:''}</div>${it.code?`<div class="bcbig">${barcodeSvg(it.code,70)}<div>${h(it.code)}</div></div>`:''}
-  <div class="kv"><span>الرصيد في ${h(W(w).name)}</span><b>${fq(stockOf(w,id),it)}</b></div>${oth}<div class="kv"><span>الوحدات</span><span>${un}</span></div>${+it.min_qty>0?`<div class="kv"><span>الحد الأدنى</span><span>${fq(it.min_qty,it)}</span></div>`:''}
+  sheet(h(it.name),`<div class="sum"><span class="tag">${TYPES[it.type]}</span>${it.code?`<span class="tag gray">كود ${h(it.code)}</span>`:''}${+it.weight_g?`<span class="tag gray">${num(it.weight_g)} جم</span>`:''}</div>${it.code?`<div class="bcbig">${barcodeSvg(it.code,70)}</div>`:''}
+  <div class="kv"><span>الرصيد في ${h(W(w).name)}</span><b>${fq(stockOf(w,id),it)}</b></div>${oth}<div class="kv"><span>الوحدات</span><span class="ulin" style="margin:0">${unitChips(it)}</span></div>${+it.min_qty>0?`<div class="kv"><span>الحد الأدنى</span><span>${fq(it.min_qty,it)}</span></div>`:''}
   <div class="sec">الدفعات والصلاحية</div>${lots}<div class="sec">آخر الحركات</div>${hist}`,foot);
 }
 function itemForm(id){
@@ -228,12 +229,15 @@ function itemForm(id){
   sheet(id?'تعديل الصنف':'صنف جديد',`<div class="frow"><label class="f">اسم الصنف<input class="inp" id="if_name" value="${h(it.name||'')}"></label></div>
   <div class="frow c2"><label class="f">النوع<select class="inp" id="if_type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${it.type===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f">الكود (يتولد تلقائيًا)<input class="inp" id="if_code" value="${h(it.code||(id?'':genCode()))}"></label></div>
   <div class="card" style="background:#f8fafe"><h3><i class="ri-stack-line"></i>الوحدات والتحويل</h3>
-  <div class="frow c2"><label class="f">الوحدة الأساسية<input class="inp" id="if_unit" value="${h(it.unit||'قطعة')}" placeholder="قطعة / كجم"></label><label class="f">القطع في العلبة<input class="inp" id="if_box" type="number" inputmode="decimal" value="${h(it.box_qty||'')}" placeholder="مثال 12"></label></div>
-  <label class="f">العلب في الكرتونة<input class="inp" id="if_car" type="number" inputmode="decimal" value="${h(it.carton_boxes||'')}" placeholder="مثال 10"></label>
-  <div class="hint">كل الكميات تُخزَّن بالوحدة الأساسية، وتُعرض بالكرتونة والعلبة والقطعة.</div></div>
+  <div class="urow"><b>القطعة</b><span>الوحدة الأساسية</span><input class="inp" id="if_unit" value="${h(it.unit||'قطعة')}" placeholder="قطعة / كجم"></div>
+  <div class="urow"><b>العلبة</b><span>1 علبة =</span><input class="inp" id="if_box" type="number" inputmode="decimal" value="${h(it.box_qty||'')}" placeholder="12"><span>قطعة</span></div>
+  <div class="urow"><b>الكرتونة</b><span>1 كرتونة =</span><input class="inp" id="if_car" type="number" inputmode="decimal" value="${h(it.carton_boxes||'')}" placeholder="10"><span>علبة</span></div>
+  <div class="hint" id="if_prev"></div>
+  <div class="hint">كل الكميات تُخزَّن بالقطعة، وتُعرض بالكرتونة والعلبة والقطعة. اترك العلبة والكرتونة فاضية لو الصنف بدون تعبئة.</div></div>
   <div class="frow c2"><label class="f">الوزن بالجرام (للمنتج التام)<input class="inp" id="if_wg" type="number" inputmode="decimal" value="${h(it.weight_g||'')}" placeholder="90 / 100 / 150"></label><label class="f">الحد الأدنى للرصيد<input class="inp" id="if_min" type="number" inputmode="decimal" value="${h(it.min_qty||'')}"></label></div>
   <div class="frow"><label class="f">مدة الصلاحية بالأيام (تحسب تاريخ الانتهاء تلقائيًا)<input class="inp" id="if_sh" type="number" inputmode="numeric" value="${h(it.shelf_days||'')}" placeholder="اختياري"></label><label class="f">ملاحظة<input class="inp" id="if_note" value="${h(it.note||'')}"></label></div>`,
   `<button class="btn pri" data-a="item_save" data-id="${id||''}">حفظ</button>`);
+  const pv=()=>{const e=$('#if_prev');if(!e)return;const b=+$('#if_box').value||0,c=+$('#if_car').value||0,u=$('#if_unit').value||'قطعة';e.innerHTML=b>0?`1 علبة = ${num(b)} ${h(u)}`+(c>0?` · 1 كرتونة = ${num(c)} علبة = ${num(b*c)} ${h(u)}`:''):(c>0?'<b style="color:var(--red)">حدد القطع في العلبة أولًا</b>':'')};['#if_unit','#if_box','#if_car'].forEach(q=>{const e=$(q);if(e)e.oninput=pv});pv();
 }
 async function itemSave(btn,id){
   const v=k=>$('#if_'+k).value;
